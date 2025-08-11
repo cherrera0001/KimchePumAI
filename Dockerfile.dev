@@ -1,0 +1,26 @@
+# Dockerfile.dev
+# Base de Node desde el mirror público de AWS ECR (no Docker Hub)
+FROM public.ecr.aws/docker/library/node:20-bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    NODE_ENV=development \
+    NPM_CONFIG_FUND=false \
+    NPM_CONFIG_AUDIT=false
+
+WORKDIR /app
+
+# Si necesitas toolchain para node-gyp, descomenta:
+# RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+#     && rm -rf /var/lib/apt/lists/*
+
+# Copiamos manifests para cachear deps
+COPY package*.json ./
+
+# Instala deps determinísticamente si hay lockfile (solo producción)
+RUN if [ -f package-lock.json ]; then npm ci --foreground-scripts --omit=dev; else npm i --foreground-scripts --omit=dev; fi
+
+# Copia el resto del código
+COPY . .
+
+EXPOSE 3000
+CMD ["sh","-c","npm run dev || npm start"]

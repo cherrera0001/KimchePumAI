@@ -1,0 +1,14 @@
+# Evita arrastrar basura al build context y acelera la build
+node_modules
+npm-debug.log
+yarn-error.log
+.pnpm-store
+dist
+build
+coverage
+.DS_Store
+.git
+.gitignore
+.env
+*.local
+docker-compose*.override.yml

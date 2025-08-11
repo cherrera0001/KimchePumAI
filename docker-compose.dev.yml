@@ -1,0 +1,32 @@
+version: "3.9"
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    # Port mapping: host:container
+    # Cambia 3000 si tu app escucha otro puerto o usa PORT
+    ports:
+      - "3000:3000"
+    environment:
+      # Sobrescribe PORT si tu app usa otra variable; Express suele honrar PORT
+      - NODE_ENV=development
+      - PORT=3000
+    # Montamos el código fuente pero mantenemos node_modules dentro del contenedor
+    volumes:
+      - .:/app
+      # Truco clave: máscara para que node_modules sea el del contenedor,
+      # no el del host (evita conflictos de FS y permisos).
+      - /app/node_modules
+    # Reinicia auto si se cae durante dev
+    restart: unless-stopped
+    # Salud básica; ajusta la URL si tienes /health
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').request({host:'127.0.0.1',port:process.env.PORT||3000,path:'/'},r=>process.exit(r.statusCode>=200&&r.statusCode<500?0:1)).on('error',()=>process.exit(1)).end()"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    # Si tu app necesita variables secretas en dev, usa un .env (no lo comites)
+    # env_file:
+    #   - .env

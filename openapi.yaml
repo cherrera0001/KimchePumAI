@@ -1,0 +1,295 @@
+openapi: 3.0.3
+info:
+  title: API Auto-Diagnóstico C4A
+  version: 1.0.0
+  description: API MVP para cuestionarios de auto-diagnóstico de ciberseguridad (OWASP ASVS L1 – Web).
+servers:
+  - url: https://api.c4a.cl
+security:
+  - bearerAuth: []
+paths:
+  /api/questionnaires:
+    get:
+      summary: Lista de cuestionarios
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QuestionnaireSummary'
+  /api/questionnaires/{id}:
+    get:
+      summary: Obtener un cuestionario
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Questionnaire'
+        '404':
+          description: No encontrado
+  /api/assessments:
+    post:
+      summary: Crear instancia de evaluación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [questionnaireId]
+              properties:
+                questionnaireId: { type: string }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assessmentId: { type: string }
+        '400':
+          description: Request inválida
+  /api/assessments/{id}/answers:
+    patch:
+      summary: Guardar respuestas parciales
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswersPayload'
+      responses:
+        '200':
+          description: OK
+        '400':
+          description: Request inválida
+        '404':
+          description: No encontrado
+  /api/assessments/{id}/complete:
+    post:
+      summary: Completar evaluación y calcular resultados
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                recaptchaToken: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          description: Request inválida
+        '404':
+          description: No encontrado
+  /api/assessments/{id}/score:
+    get:
+      summary: Obtener resultados (cache)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '404':
+          description: No encontrado
+  /api/assessments/{id}/report:
+    get:
+      summary: Descargar reporte
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+          content:
+            text/html:
+              schema: { type: string }
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: No encontrado
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    QuestionnaireSummary:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: string }
+    Evidence:
+      type: object
+      properties:
+        required: { type: boolean }
+        type:
+          type: string
+          enum: [url_or_file, url, file]
+    Question:
+      type: object
+      required: [id, standard, domain, domainKey, control, title, type, weight, criticality, text]
+      properties:
+        id: { type: string }
+        standard: { type: string }
+        domain: { type: string }
+        domainKey: { type: string }
+        control: { type: string }
+        title: { type: string }
+        type:
+          type: string
+          enum: [likert_1_5, yes_no, single_choice, multi_choice, short_text, evidence_only]
+        weight: { type: integer, minimum: 1, maximum: 5 }
+        criticality:
+          type: string
+          enum: [L, M, H]
+        tags:
+          type: array
+          items: { type: string }
+        text: { type: string }
+        evidence:
+          $ref: '#/components/schemas/Evidence'
+        help: { type: string }
+        branchIf:
+          type: array
+          items:
+            type: object
+            properties:
+              tag: { type: string }
+              op: { type: string, enum: [eq, neq, exists] }
+              value: { }
+    Questionnaire:
+      type: object
+      properties:
+        questionnaire:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            version: { type: string }
+            sections:
+              type: array
+              items:
+                type: object
+                properties:
+                  key: { type: string }
+                  title: { type: string }
+                  questions:
+                    type: array
+                    items: { type: string }
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Question'
+    Answer:
+      type: object
+      required: [questionId, value]
+      properties:
+        questionId: { type: string }
+        value: { }
+        evidence:
+          type: object
+          properties:
+            url: { type: string, format: uri }
+            fileId: { type: string, nullable: true }
+    AnswersPayload:
+      type: object
+      properties:
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Answer'
+    DomainScore:
+      type: object
+      properties:
+        key: { type: string }
+        score: { type: number, minimum: 0, maximum: 1 }
+    Finding:
+      type: object
+      properties:
+        severity: { type: string, enum: [Low, Medium, High, Critical] }
+        control: { type: string }
+        title: { type: string }
+        recommendationId: { type: string }
+    Recommendation:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        impact: { type: string, enum: [Low, Medium, High] }
+        effort: { type: string, enum: [Low, Medium, High] }
+        stdMap:
+          type: array
+          items: { type: string }
+    NistTier:
+      type: object
+      properties:
+        Identify: { type: string }
+        Protect: { type: string }
+        Detect: { type: string }
+        Respond: { type: string }
+        Recover: { type: string }
+        overall: { type: string }
+    Result:
+      type: object
+      properties:
+        assessmentId: { type: string }
+        questionnaireId: { type: string }
+        scores:
+          type: object
+          properties:
+            overall: { type: number, minimum: 0, maximum: 1 }
+            domains:
+              type: array
+              items: { $ref: '#/components/schemas/DomainScore' }
+        maturity: { type: string, enum: [Inicial, Básico, Intermedio, Avanzado, Óptimo] }
+        nistTier:
+          $ref: '#/components/schemas/NistTier'
+        topFindings:
+          type: array
+          items: { $ref: '#/components/schemas/Finding' }
+        recommendations:
+          type: array
+          items: { $ref: '#/components/schemas/Recommendation' }
